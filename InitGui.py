@@ -24,6 +24,18 @@ class SurfaceOffsetWorkbench(Workbench):
             Gui.addCommand(name, command)
         self.appendToolbar("Surface Offset", list(commands))
 
+    def Activated(self):
+        from PySide import QtCore
+        from surface_offset.gui.hover_help import attach
+
+        # Wait for FreeCAD to finish constructing the toolbar.
+        QtCore.QTimer.singleShot(0, attach)
+
+    def Deactivated(self):
+        from surface_offset.gui.hover_help import detach
+
+        detach()
+
     def GetClassName(self):
         return "Gui::PythonWorkbench"
 

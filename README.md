@@ -1,11 +1,11 @@
-# Surface Offset · V0.2.3
+# Surface Offset · V0.2.5
 
 Workbench independente para FreeCAD 26.3.0 no Windows. Os comandos criam cópias estáticas em transações e deixam os originais visíveis. Oculte o exterior com Espaço para ver o interior.
 
 ## Instalação local
 
 1. No console Python do FreeCAD, execute `print(App.getUserAppDataDir())` para localizar a pasta de dados da versão em uso. Feche o FreeCAD.
-2. Extraia `SurfaceOffset-0.2.3.zip` dentro de `Mod` nessa pasta. Alternativamente, crie `Mod/SurfaceOffset` e copie para lá `Init.py`, `InitGui.py`, `package.xml` e a pasta `surface_offset` completa.
+2. Extraia `SurfaceOffset-0.2.5.zip` dentro de `Mod` nessa pasta. Alternativamente, crie `Mod/SurfaceOffset` e copie para lá `Init.py`, `InitGui.py`, `package.xml` e a pasta `surface_offset` completa.
 3. Confira se existe `Mod/SurfaceOffset/InitGui.py` sem uma pasta intermediária extra. Reinicie o FreeCAD, escolha **Surface Offset** e abra um documento. Não é necessário instalar pacotes Python.
 
 ## Barra de ferramentas
@@ -13,6 +13,16 @@ Workbench independente para FreeCAD 26.3.0 no Windows. Os comandos criam cópias
 Da esquerda para a direita, use **Stitch Surfaces**, **Make Solid**, **Native Offset**, **Offset Normals**, **Offset End Caps** e **Extend to Open**. O primeiro símbolo da prévia identifica a bancada. Passe o mouse sobre cada comando para ver o que selecionar e o que será criado.
 
 ![Ícones da bancada e dos seis comandos em temas escuro e claro](icons-preview.png)
+
+Com um documento aberto, mantenha o mouse por cerca de **0,8 s** sobre qualquer um dos seis comandos habilitados. A demonstração em quatro etapas se repete a cada 8 s. Sair ou clicar interrompe a animação. Os GIFs são locais e ilustrativos. Nenhum deles modifica o documento.
+
+| Stitch Surfaces | Make Solid |
+| --- | --- |
+| ![Costura](surface_offset/resources/help/stitch.gif) | ![Solidificação](surface_offset/resources/help/solid.gif) |
+| **Native Offset** | **Offset Normals** |
+| ![Offset nativo](surface_offset/resources/help/offset.gif) | ![Plano preservado](surface_offset/resources/help/normals.gif) |
+| **Offset End Caps** | **Extend to Open** |
+| ![Reconstrução das tampas](surface_offset/resources/help/caps.gif) | ![Prolongamento do cortador](surface_offset/resources/help/extend.gif) |
 
 ## Offset
 

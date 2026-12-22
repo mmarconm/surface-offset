@@ -1,6 +1,6 @@
 # Surface Offset — Project Brain
 
-> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.2.3 instalada, aguardando validação manual de Extend to Open.
+> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.2.5 instalada com ajuda animada nos seis comandos, aguardando validação manual.
 
 ## 1. Visão
 
@@ -177,3 +177,15 @@ Estilo definitivo de ícones, versões suportadas além do ambiente de referênc
 - Sexto comando da toolbar. Captura independente de duas faces planas paralelas, ou pré-seleção na ordem interna e externa. Guarda referências e resolve as formas em coordenadas globais ao aplicar. O painel mostra vão e extensão total. Sobra inicial de 1 mm, editável.
 - FreeCAD 26.3.0, OCCT 8.0.2. findPlane e normalAt definem o prolongamento perpendicular. Rejeita alvo atrás da face ou sem sobreposição de área. Extrusão e união em cópias, removeSplitter, verificação do sólido e BOPCheck opcional. Grava Extended Cutter em uma transação. O Cut permanece na bancada Part. A seção é constante e pode deixar uma aba em regiões arredondadas.
 - Executado bin/python.exe -B tests/extend_smoke.py em caixa inclinada. Vão 2 mm, sobra 1 mm, Cut válido com uma shell e BOPCheck aprovado. Ordem invertida e faces não paralelas rejeitadas. Conferidos sintaxe, XML, SVG e ZIP. Instalação em Mod verificada por hashes. FreeCAD gráfico com -u temporário e macro de diagnóstico em cilindros confirmou seis botões, captura independente, Apply, cortador até Z = −1 mm, Cut válido com uma shell e Undo. Pendente teste do autor no novo mouse. Nenhuma alteração na macro ou nos FCStd.
+
+## 17. V0.2.4 — ajuda animada no Extend to Open
+
+- Piloto na homolog apenas no QToolButton de SurfaceOffset_ExtendToOpen. O filtro local usa QTimer de 800 ms, QMovie carregado sob demanda e janela Qt.ToolTip. Sair, clicar ou desativar a bancada interrompe a reprodução. Sem GIF disponível, permanece a dica textual do FreeCAD.
+- GIF local de 360 × 230, ciclo de 8 s em quatro etapas. O exemplo abre para cima e identifica o Cut separado. Gerado com bin/python.exe -B tools/render_extend.py e Pillow já disponível. O gerador não faz parte da instalação e a reprodução usa somente Qt.
+- Teste no FreeCAD 26.3.0, Qt 6.11.3, com -u temporário e macro enviando eventos Qt ao botão. Passagem curta cancelada, cartão visível e quadros avançando na permanência, reprodução parada na saída, comando abriu o painel via Gui.runCommand e filtro reinstalado ao reativar a bancada. Conferida captura do cartão no tema escuro. Validar manualmente com o mouse antes de estender aos demais comandos.
+
+## 18. V0.2.5 — ajuda animada nos seis comandos
+
+- Piloto aprovado pelo autor. Acrescentadas demonstrações locais ao Stitch Surfaces, Make Solid, Native Offset, Offset Normals e Offset End Caps. Preservado o GIF do Extend to Open. Cada botão carrega seu próprio cartão após 800 ms e o libera ao sair.
+- Gerados com bin/python.exe -B tools/render_commands.py e conferidos os quatro passos de cada novo GIF. Todos os seis têm 360 × 230, duração de 8 s e repetição contínua. Pillow só é usado na geração. Atualizados README e ZIP.
+- Instalada em Mod. Teste no FreeCAD 26.3.0 com preferências temporárias e eventos Qt simulados confirmou seis associações, avanço dos quadros, cancelamento rápido, um cartão por vez e remoção/reativação dos seis filtros ao trocar de bancada. Zero objetos no documento de teste. Verificados compile, XML, integridade do ZIP e git diff --check. Sem alterações geométricas.

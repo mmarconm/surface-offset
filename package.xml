@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>Surface Offset</name>
   <description>Offset surfaces and solids, stitch faces and build solids.</description>
-  <version>0.2.3</version>
+  <version>0.2.5</version>
   <icon>surface_offset/resources/icons/workbench.svg</icon>
   <content>
     <workbench>
