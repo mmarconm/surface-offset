@@ -1,0 +1,361 @@
+"""FreeCAD 1.1.4 — prévia das curvas internas em milímetros."""
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+from PySide import QtGui
+import traceback
+
+
+def vetor(p):
+    return np.array([p.x, p.y, p.z])
+
+
+def plano(f):
+    # Mesmo uma B-spline plana pode ter a parametrização dobrada.
+    pts = np.array([vetor(p) for e in f.Edges for p in e.discretize(Number=9)])
+    centro = pts.mean(axis=0)
+    n = np.linalg.svd(pts-centro, full_matrices=False)[2][-1]
+    if np.max(np.abs((pts-centro) @ n)) > 0.0001:
+        return None
+    uv = f.Surface.parameter(f.CenterOfMass)
+    if abs((vetor(f.Surface.value(*uv))-centro) @ n) > 0.0001:
+        return None
+    return n if vetor(f.normalAt(*uv)) @ n > 0 else -n
+
+
+def deslocar(forma, arestas, t, avisos, fixas):
+    faces = forma.Faces
+    planos = [plano(f) for f in faces]
+    if any(planos[i] is None for i in fixas):
+        raise ValueError("Selecione apenas faces planas para manter o plano original.")
+    cantos = {}
+    bordas = {}
+    vertices = forma.Vertexes
+    sinal = -1 if forma.Volume > 0 else 1
+    registros = {}
+    dados = {}
+    for idx, e in enumerate(forma.Edges, 1):
+        adj = [i for i,f in enumerate(faces) if any(a.isSame(e) for a in f.Edges)]
+        try:
+            if len(adj) != 2:
+                raise ValueError("precisa de duas faces vizinhas")
+            N = max(28, min(180, int(e.Length / 0.7)))
+            xyz = np.array([vetor(p) for p in e.discretize(Number=N+1)])
+            fixa = [i for i in adj if i in fixas]
+            if len(fixa)>1:
+                raise ValueError("As faces fixas devem ser separadas.")
+            normais = []
+            for i in adj:
+                f = faces[i]
+                if fixa and i != fixa[0]:
+                    # A perpendicular no plano define o recuo 2D. A lateral
+                    # serve apenas para escolher o lado interno.
+                    n = planos[fixa[0]]
+                    ns = np.cross(n,np.gradient(xyz,axis=0,edge_order=2))
+                    ns /= np.maximum(np.linalg.norm(ns,axis=1,keepdims=True),1e-12)
+                    meio = App.Vector(*xyz[N//2])
+                    ref = vetor(f.normalAt(*f.Surface.parameter(meio)))
+                    if ns[N//2] @ ref < 0:
+                        ns *= -1
+                elif planos[i] is not None:
+                    ns = np.tile(planos[i], (N+1, 1))
+                else:
+                    ns = np.array([vetor(f.normalAt(*f.Surface.parameter(App.Vector(*p))))
+                                   for p in xyz])
+                    # Remover saltos locais de normal antes de calcular a bissetriz.
+                    pad = np.pad(ns, ((3,3),(0,0)), mode="wrap" if e.isClosed() else "edge")
+                    ns = np.array([np.median(pad[j:j+7],axis=0) for j in range(N+1)])
+                    if not e.isClosed():
+                        ns[0], ns[-1] = ns[1], ns[-2]
+                    ns /= np.maximum(np.linalg.norm(ns,axis=1,keepdims=True),1e-9)
+                normais.append(ns)
+            if fixa:
+                delta = normais[1-adj.index(fixa[0])]*sinal*t
+                bordas[idx] = fixa[0]
+            else:
+                a,b = normais
+                den = 1 + np.sum(a*b,axis=1,keepdims=True)
+                if den.min() < 0.02:
+                    raise ValueError("normais quase opostas")
+                delta = (a+b)*(sinal*t/den)
+                for _ in range(4):
+                    delta[1:-1] = (delta[:-2]+2*delta[1:-1]+delta[2:])/4
+            ends = []
+            if not e.isClosed():
+                for j in [0,-1]:
+                    k = min(range(len(vertices)),key=lambda k:np.linalg.norm(vetor(vertices[k].Point)-xyz[j]))
+                    ends.append(k)
+                    if fixa:
+                        cantos.setdefault(k,[]).append((fixa[0],delta[j]/t))
+                    rec = registros.setdefault(k,{})
+                    for i,ns in zip(adj,normais):
+                        rec.setdefault(i,[]).append(ns[j])
+            dados[idx] = (xyz, delta, ends)
+        except Exception as erro:
+            avisos.append("Edge%d — %s" % (idx, erro))
+    nos = {}
+    for k,rec in registros.items():
+        if k in cantos:
+            i = cantos[k][0][0]
+            n = planos[i]
+            M = np.array([v for _,v in cantos[k]])
+            d = np.linalg.lstsq(M,np.full(len(M),t),rcond=0.001)[0]
+            if np.linalg.norm(d)>5*t:
+                raise ValueError("Canto muito agudo. Reduza o recuo ou revise o perfil.")
+            nos[k] = vetor(vertices[k].Point)+d-n*(n@d)
+            continue
+        # Um só ponto por vértice. Regularização para faces quase tangentes.
+        A = np.array([np.mean(v,axis=0) for v in rec.values()])
+        A /= np.maximum(np.linalg.norm(A,axis=1,keepdims=True),1e-9)
+        d = np.linalg.solve(A.T@A + 0.025*np.eye(3), sinal*t*A.sum(axis=0))
+        for i in rec:
+            n = planos[i]
+            if n is not None:
+                d += n*(sinal*t-n@d)
+        nos[k] = vetor(vertices[k].Point)+d
+    curvas = []
+    for e in arestas:
+        idx = next(i for i,a in enumerate(forma.Edges,1) if a.isSame(e))
+        if idx not in dados:
+            continue
+        xyz,delta,ends = dados[idx]
+        pts = xyz+delta
+        for k,j in zip(ends,[0,-1]):
+            # Distribuir a correção ao longo do arco, sem dobrar a última amostra.
+            s = np.linspace(0,1,len(pts))
+            if j == -1:
+                s = 1-s
+            u = np.minimum(1,s*e.Length/min(e.Length*0.48,max(8*t,8)))
+            pts += ((1-u)**2*(1+2*u))[:,None]*(nos[k]-pts[j])
+            pts[j] = nos[k]
+        if idx in bordas:
+            n = planos[bordas[idx]]
+            origem = vetor(faces[bordas[idx]].Vertexes[0].Point)
+            pts -= np.outer((pts-origem)@n,n)
+            if ends and abs(e.Length-np.linalg.norm(xyz[-1]-xyz[0])) < 1e-6:
+                curvas.append(Part.makeLine(App.Vector(*pts[0]),App.Vector(*pts[-1])))
+                continue
+        spline = Part.BSplineCurve()
+        pontos = [App.Vector(*p) for p in pts]
+        if e.isClosed():
+            spline.interpolate(Points=pontos[:-1], PeriodicFlag=True)
+        else:
+            spline.interpolate(Points=pontos)
+        curvas.append(spline.toShape())
+    return curvas
+
+
+def guias(face, distancia):
+    # Distribuição por distância física, mesmo para superfícies recortadas.
+    contorno = np.array([vetor(p) for e in face.Edges
+                         for p in e.discretize(Number=max(10,int(e.Length)+1))])
+    candidatos = []
+    u0,u1,v0,v1 = face.ParameterRange
+    for u in np.linspace(u0,u1,32)[1:-1]:
+        for v in np.linspace(v0,v1,32)[1:-1]:
+            u,v = float(u),float(v)
+            if face.isPartOfDomain(u,v):
+                p = face.valueAt(u,v)
+                candidatos.append((p,u,v))
+    if not candidatos:
+        return
+    xyz = np.array([vetor(a[0]) for a in candidatos])
+    dist = np.array([np.min(np.sum((contorno-p)**2,axis=1)) for p in xyz])
+    dist[dist < max(2.0,abs(distancia)*2.1)**2] = 0
+    for _ in range(min(95,max(12,int(face.Area/85)))):
+        k = int(np.argmax(dist))
+        if dist[k] < 3.0**2:
+            break
+        p,u,v = candidatos[k]
+        yield p + face.normalAt(u,v)*distancia
+        dist = np.minimum(dist,np.sum((xyz-xyz[k])**2,axis=1))
+
+
+def preencher(face, borda, distancia, avisos, nome):
+    try:
+        plana = Part.Face(borda)
+        if isinstance(plana.Surface,Part.Plane) and plana.isValid() and plana.Area > 1e-8:
+            return plana
+    except Exception:
+        pass
+    try:
+        construtor = Part.BRepOffsetAPI.MakeFilling()
+        construtor.setApproxParam(10,20)
+        construtor.setResolParam(3,25,3,False)
+        for aresta in borda.OrderedEdges:
+            construtor.add(aresta, 0)
+        for ponto in guias(face,distancia):
+            construtor.add(ponto)
+        construtor.build()
+        if construtor.isDone():
+            nova = construtor.shape()
+            if nova.isValid() and len(nova.Faces)==1:
+                return nova.Faces[0]
+    except Exception:
+        App.Console.PrintWarning(nome+" — "+traceback.format_exc())
+    nova = Part.makeFilledFace(borda.OrderedEdges)
+    avisos.append(nome+" preenchida apenas pelo contorno. Confira a curvatura.")
+    return nova
+
+
+def superficies(forma, curvas, t, avisos):
+    originais = forma.Edges
+    if len(originais) != len(curvas):
+        raise ValueError("Faltam curvas para montar as faces.")
+    resultado = []
+    for i,face in enumerate(forma.Faces,1):
+        nome = "Face%d" % i
+        try:
+            if len(face.Wires)!=1:
+                raise ValueError("face com furos ou múltiplos contornos")
+            limites = []
+            for e in face.OuterWire.OrderedEdges:
+                j = next(k for k,a in enumerate(originais) if a.isSame(e))
+                limites.append(curvas[j])
+            grupos = Part.sortEdges(limites)
+            if len(grupos)!=1:
+                raise ValueError("contorno desconectado")
+            borda = Part.Wire(grupos[0])
+            if not borda.isClosed():
+                raise ValueError("contorno aberto")
+            nova = preencher(face,borda,-t if forma.Volume>0 else t,avisos,nome)
+            if not nova.isValid() or nova.Area<=1e-8:
+                raise ValueError("superfície inválida")
+            resultado.append(nova)
+        except Exception as erro:
+            avisos.append(nome+" sem superfície — "+(str(erro) or repr(erro)))
+    if not resultado:
+        return None
+    if len(resultado)==len(forma.Faces):
+        try:
+            costura = Part.makeCompound(resultado)
+            costura.sewShape()
+            if len(costura.Shells)==1:
+                casca = costura.Shells[0]
+                if len(casca.Faces)==len(resultado) and casca.isClosed() and casca.isValid():
+                    return casca
+        except Exception:
+            App.Console.PrintWarning(traceback.format_exc())
+    avisos.append("Superfícies separadas. A costura fechada não foi confirmada.")
+    return Part.makeCompound(resultado)
+
+
+def solidificar(casca):
+    if not casca.isClosed() or not casca.isValid():
+        raise ValueError("Casca aberta ou inválida. Confira as emendas.")
+    solido = Part.makeSolid(casca.copy())
+    if solido.Volume < 0:
+        solido.reverse()
+    if solido.ShapeType != "Solid" or not solido.isValid() or solido.Volume <= 1e-8:
+        raise ValueError("A conversão não produziu um sólido válido com volume positivo.")
+    return solido
+
+
+def conter(exterior,interior):
+    sobra = interior.cut(exterior)
+    if not sobra.isNull():
+        if not sobra.isValid():
+            raise ValueError("Falha ao verificar a contenção do sólido.")
+        volume = sum(abs(s.Volume) for s in sobra.Solids)
+        if volume > 0.001:
+            raise ValueError("O interior atravessa a carcaça em %.3f mm³. Sólido bloqueado." % volume)
+    return interior
+
+
+def aproveitar(obj):
+    solido = solidificar(obj.Shape)
+    doc = obj.Document
+    doc.openTransaction("Converter casca V4 em sólido")
+    try:
+        novo = doc.addObject("Part::Feature","SolidoInterno")
+        novo.Label = "Sólido interno V4.2 — " + obj.Label
+        novo.Shape = solido
+        novo.ViewObject.ShapeColor = (0.25,0.76,0.69)
+        obj.Visibility = False
+        Gui.Selection.clearSelection()
+        doc.recompute()
+        doc.commitTransaction()
+    except Exception:
+        doc.abortTransaction()
+        raise
+    Gui.getMainWindow().statusBar().showMessage("Sólido interno criado. Use como ferramenta do Cut.",8000)
+
+
+def gerar():
+    janela = Gui.getMainWindow()
+    sel = Gui.Selection.getSelectionEx()
+    if len(sel) != 1 or not hasattr(sel[0].Object, "Shape"):
+        raise ValueError("Selecione a casca V4 na árvore ou faces planas do mesmo sólido com Ctrl.")
+    obj = sel[0].Object
+    if obj.TypeId == "Part::Cut" and obj.Tool and obj.Tool.Shape.ShapeType == "Shell":
+        obj = obj.Tool
+    forma = obj.Shape
+    if forma.ShapeType == "Shell":
+        raise ValueError("Para verificar a contenção, use o sólido original e selecione as faces planas.")
+    if len(forma.Solids) != 1:
+        raise ValueError("Selecione o Solid001. As linhas dos sketches sozinhas não definem as normais das faces.")
+    fixas = {int(nome[4:])-1 for nome in sel[0].SubElementNames
+             if nome.startswith("Face") and nome[4:].isdigit()}
+    if fixas:
+        arestas = forma.Edges
+    elif sel[0].SubElementNames:
+        arestas = [e for e in sel[0].SubObjects if e.ShapeType == "Edge"]
+        if not arestas:
+            raise ValueError("Selecione arestas ou o sólido inteiro pela árvore.")
+    else:
+        arestas = forma.Edges
+    lista = ", ".join("Face%d" % (i+1) for i in sorted(fixas))
+    t, ok = QtGui.QInputDialog.getDouble(janela, "Offset Normais V4.2",
+        "Planos mantidos — " + (lista or "nenhum") + "\nRecuo interno (mm)", 1.2, 0.01, 100.0, 3)
+    if not ok:
+        return
+    avisos = []
+    curvas = deslocar(forma, arestas, t, avisos, fixas)
+    if not curvas:
+        raise ValueError("\n".join(avisos))
+    pele = None
+    if len(arestas) == len(forma.Edges) and not avisos:
+        janela.statusBar().showMessage("V4.2 — Construindo superfícies...")
+        pele = superficies(forma,curvas,t,avisos)
+        if pele is not None and pele.ShapeType == "Shell":
+            try:
+                pele = conter(forma,solidificar(pele))
+            except Exception as erro:
+                avisos.append("Casca sem sólido. Não use no Cut. " + str(erro))
+    else:
+        avisos.append("Somente curvas. Para gerar as faces, selecione o sólido ou suas faces planas.")
+    doc = obj.Document
+    doc.openTransaction("V4.2 — Gerar curvas e superfícies")
+    try:
+        novo = doc.addObject("Part::Feature", "CurvasInternas")
+        novo.Label = "Curvas V4.2 %.3f mm %s" % (t,lista)
+        novo.Shape = Part.makeCompound(curvas)
+        novo.ViewObject.LineColor = (0.1, 0.95, 0.85)
+        novo.ViewObject.LineWidth = 3.0
+        if pele is not None:
+            sup = doc.addObject("Part::Feature","SolidoInterno" if pele.ShapeType=="Solid" else "SuperficiesInternas")
+            tipo = {"Solid":"Sólido interno","Shell":"Casca sem sólido"}.get(pele.ShapeType,"Superfícies")
+            sup.Label = "%s V4.2 %.3f mm %s" % (tipo,t,lista)
+            sup.Shape = pele
+            sup.ViewObject.ShapeColor = (0.25,0.76,0.69)
+            sup.ViewObject.LineColor = (0.03,0.20,0.22)
+            novo.Visibility = False
+        obj.Visibility = False
+        Gui.Selection.clearSelection()
+        doc.recompute()
+        doc.commitTransaction()
+    except Exception:
+        doc.abortTransaction()
+        raise
+    janela.statusBar().showMessage("Offset Normais V4.2 concluído",5000)
+    if avisos:
+        QtGui.QMessageBox.warning(janela, "V4.2 — Confira o resultado", "\n".join(avisos))
+
+
+try:
+    Gui.getMainWindow().statusBar().showMessage("Offset Normais V4.2 iniciado", 5000)
+    import numpy as np
+    gerar()
+except Exception as erro:
+    App.Console.PrintError(traceback.format_exc())
+    QtGui.QMessageBox.warning(Gui.getMainWindow(), "Offset Normais V4.2", str(erro) or repr(erro))
