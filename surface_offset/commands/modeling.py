@@ -10,6 +10,32 @@ from surface_offset.gui.modeling_panel import ModelingPanel
 from .selection import resolve
 
 
+TOOLS = {
+    "solid": (
+        "Make Solid", "solid",
+        "Select one closed shell in the tree.\n"
+        "Create a solid and correct its orientation if needed.",
+    ),
+    "native": (
+        "Native Offset", "offset",
+        "Select connected faces, a shell or a solid.\n"
+        "Create an inward or outward offset with OpenCASCADE.\n"
+        "On open surfaces, direction follows the face normals.",
+    ),
+    "normals": (
+        "Offset Normals", "normals",
+        "Build inner curves and try to reconstruct a solid.\n"
+        "Select a solid or closed shell, or pick planar faces to keep their planes.\n"
+        "Select edges alone for curves only.",
+    ),
+    "caps": (
+        "Offset End Caps", "caps",
+        "Select one side face with two closed rims, one edge per rim.\n"
+        "Offset the side and build a solid with two approximate caps.",
+    ),
+}
+
+
 def execute(doc, mode, distance, join, rebuild, detailed):
     target = resolve(doc, mode)
     warnings = ()
@@ -31,7 +57,7 @@ def execute(doc, mode, distance, join, rebuild, detailed):
         result = offset_normals(target.shape, distance, target.edges, target.fixed, rebuild)
         warnings = result.warnings
         planes = "".join(f" Face{i}" for i in target.fixed)
-        outputs = [("OffsetCurves", f"Curves V4.2 {distance:g} mm{planes}", result.curves)]
+        outputs = [("OffsetCurves", f"Offset Curves {distance:g} mm{planes}", result.curves)]
         if result.skin is not None:
             kind = result.skin.ShapeType
             outputs.append(("OffsetSkin", f"Inner {kind} {distance:g} mm", result.skin))
@@ -44,7 +70,7 @@ def execute(doc, mode, distance, join, rebuild, detailed):
             if geometry.check(True) is False:
                 raise ValueError("Detailed geometry check failed.")
 
-    doc.openTransaction("Make Solid" if mode == "solid" else "Offset")
+    doc.openTransaction(TOOLS[mode][0])
     try:
         for name, label, geometry in outputs:
             obj = doc.addObject("Part::Feature", name)
@@ -63,23 +89,20 @@ def execute(doc, mode, distance, join, rebuild, detailed):
 
 
 class ModelingCommand:
-    def __init__(self, solid=False):
-        self.solid = solid
+    def __init__(self, mode):
+        self.mode = mode
+        self.title, self.icon, self.tip = TOOLS[mode]
 
     def GetResources(self):
-        if self.solid:
-            return {"Pixmap": icon_path("solid"), "MenuText": "Make Solid",
-                    "ToolTip": "Convert a closed shell into a positive-volume solid"}
-        return {"Pixmap": icon_path("offset"), "MenuText": "Offset",
-                "ToolTip": "Offset faces, shells or solids with OpenCASCADE or Normals V4.2"}
+        return {"Pixmap": icon_path(self.icon), "MenuText": self.title, "ToolTip": self.tip}
 
     def IsActive(self):
         return App.ActiveDocument is not None and not Gui.Control.activeDialog()
 
     def Activated(self):
         doc = App.ActiveDocument
-        panel = ModelingPanel(self.solid, lambda mode: resolve(doc, mode),
-                              lambda *args: execute(doc, *args))
+        panel = ModelingPanel(self.mode, self.title, lambda: resolve(doc, self.mode),
+                              lambda *args: execute(doc, self.mode, *args))
         Gui.Control.showDialog(panel)
         Gui.Selection.addObserver(panel, Gui.Selection.ResolveMode.NoResolve)
         panel.refresh()

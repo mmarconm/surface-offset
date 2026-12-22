@@ -65,7 +65,7 @@ def resolve(doc, mode):
         if shape.ShapeType not in ("Solid", "Shell") or (
             shape.ShapeType == "Shell" and not shape.isClosed()
         ):
-            raise ValueError("V4.2 needs a solid or closed shell. For open faces use Native.")
+            raise ValueError("Select a solid or closed shell. For open faces use Native Offset.")
         if elements:
             for kind, size in (("Face", len(shape.Faces)), ("Edge", len(shape.Edges))):
                 if all(re.fullmatch(kind + r"[1-9][0-9]*", e) for e in elements):

@@ -42,7 +42,8 @@ class StitchCommand:
         return {
             "Pixmap": icon_path("stitch"),
             "MenuText": "Stitch Surfaces",
-            "ToolTip": "Join selected faces along matching edges into a shell",
+            "ToolTip": "Ctrl-select adjacent faces or surface objects.\n"
+                       "Join matching edges into one open or closed shell.",
         }
 
     def IsActive(self):

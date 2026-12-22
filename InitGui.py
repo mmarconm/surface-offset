@@ -10,13 +10,19 @@ class SurfaceOffsetWorkbench(Workbench):
         import FreeCADGui as Gui
         from surface_offset.commands.stitch import COMMAND, StitchCommand
         from surface_offset.commands.modeling import ModelingCommand
+        from surface_offset.commands.extend import ExtendCommand
 
-        Gui.addCommand(COMMAND, StitchCommand())
-        Gui.addCommand("SurfaceOffset_Offset", ModelingCommand())
-        Gui.addCommand("SurfaceOffset_MakeSolid", ModelingCommand(solid=True))
-        self.appendToolbar("Surface Offset", [
-            "SurfaceOffset_Offset", COMMAND, "SurfaceOffset_MakeSolid"
-        ])
+        commands = {
+            COMMAND: StitchCommand(),
+            "SurfaceOffset_MakeSolid": ModelingCommand("solid"),
+            "SurfaceOffset_Offset": ModelingCommand("native"),
+            "SurfaceOffset_Normals": ModelingCommand("normals"),
+            "SurfaceOffset_EndCaps": ModelingCommand("caps"),
+            "SurfaceOffset_ExtendToOpen": ExtendCommand(),
+        }
+        for name, command in commands.items():
+            Gui.addCommand(name, command)
+        self.appendToolbar("Surface Offset", list(commands))
 
     def GetClassName(self):
         return "Gui::PythonWorkbench"

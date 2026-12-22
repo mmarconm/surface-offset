@@ -1,0 +1,7 @@
+# Distribution archives
+*.zip
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo

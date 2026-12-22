@@ -39,6 +39,7 @@ class StitchPanel:
         self.tolerance.setSingleStep(DEFAULT_TOLERANCE)
         self.tolerance.setValue(DEFAULT_TOLERANCE)
         self.tolerance.setSuffix(" mm")
+        self.tolerance.setToolTip("Maximum gap to consider when joining edges, in millimeters.")
         layout.addRow("Tolerance", self.tolerance)
         self.apply_button = QtWidgets.QPushButton("Apply")
         self.apply_button.clicked.connect(self.apply)

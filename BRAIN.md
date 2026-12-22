@@ -1,6 +1,6 @@
 # Surface Offset — Project Brain
 
-> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.2 instalada e verificada em casos dirigidos, aguardando validação do autor.
+> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.2.3 instalada, aguardando validação manual de Extend to Open.
 
 ## 1. Visão
 
@@ -158,3 +158,22 @@ Estilo definitivo de ícones, versões suportadas além do ambiente de referênc
 - Reproduzido em memória no SurfaceSolid salvo, diferente do Solid antigo. A base Face6 possui duas arestas degeneradas. Normals ignora essas arestas na amostragem e na reconstrução, mantendo índices da seleção original. Macro intacta.
 - Python do FreeCAD 26.3 via bin/python.exe -B, BRep lido do ZIP. As 10 curvas são geradas. Com 1,5 mm, a abertura da Face6 tem autointerseção confirmada por check(). Nova validação interrompe antes do preenchimento. Com 0,15 mm, as laterais reconstruídas excederam o exterior. Bloqueio adicional por volume. Não há sólido interno aprovado para o Mouse003. O autor busca paredes de impressão e o offset deve considerar a escala final.
 - Teste dirigido com caixa 50 × 90 × 40 mm, Face5 preservada e recuo de 1,5 mm gerou sólido válido. Verificados Python, XML, SVG e ZIP. V0.2.1 aplicada em Mod com conferência de hashes. Sem mudanças no FCStd.
+
+## 15. V0.2.2 — interface e usabilidade
+
+- Cinco comandos independentes na toolbar em ordem de trabalho. Stitch Surfaces e Make Solid precedem Native Offset, Offset Normals e Offset End Caps. O antigo identificador SurfaceOffset_Offset abre Native Offset. Os painéis compartilham código e exibem somente controles pertinentes. Removida a versão da macro dos textos de interface e dos novos rótulos de curvas.
+- Ícones SVG próprios em grade 24 × 24 e dicas em inglês sobre seleção e resultado. Prévia via QSvgRenderer do Qt em fundos claro e escuro a 16, 24 e 48 px. Animação de ajuda adiada pelo autor.
+- Verificados compile, XML, SVG e integridade do ZIP com o Python do FreeCAD. Instalação em Mod conferida por hashes. FreeCAD 26.3 com -u temporário, --log-file e macro de verificação registrou cinco ações com ícone e ToolTip. Gui.runCommand e Gui.Control.closeDialog abriram e fecharam os cinco painéis sem objetos residuais. Não foi executado Apply nesta verificação de interface.
+- Nenhuma alteração no núcleo ou na macro. O caso Mouse003 segue pendente. Aguardar validação do autor.
+
+### Mouse003 — diagnóstico após V0.2.2
+
+- Autor escolheu teste em memória de SurfaceSolid ampliado 10×, Face6 preservada, recuo de 1,5 mm. Python do FreeCAD 26.3 com -B -u, BRep salvo lido por zipfile. O caminho Normals gerou 10 curvas e uma casca que passou em isValid(), porém as laterais extrapolaram a peça, a contenção falhou e o Cut foi inválido.
+- Experimento em memória, sem integração. Quatro faces laterais reconstruídas por interpolação de Coons das curvas deslocadas com nós compatibilizados. A contenção passou no critério da macro. Cut com um sólido, uma shell e 11 faces passou em isValid(), mas check(True) apontou BOPAlgo_InvalidCurveOnSurface em arestas e faces. Resultado reprovado.
+- Distâncias mínimas de 25 pontos exteriores ao sólido interno via distToShape entre 1,157 e 1,665 mm, sem garantia global. Investigar curvas sobre as faces antes de integrar. Nenhum FCStd gravado.
+
+## 16. V0.2.3 — Extend to Open
+
+- Sexto comando da toolbar. Captura independente de duas faces planas paralelas, ou pré-seleção na ordem interna e externa. Guarda referências e resolve as formas em coordenadas globais ao aplicar. O painel mostra vão e extensão total. Sobra inicial de 1 mm, editável.
+- FreeCAD 26.3.0, OCCT 8.0.2. findPlane e normalAt definem o prolongamento perpendicular. Rejeita alvo atrás da face ou sem sobreposição de área. Extrusão e união em cópias, removeSplitter, verificação do sólido e BOPCheck opcional. Grava Extended Cutter em uma transação. O Cut permanece na bancada Part. A seção é constante e pode deixar uma aba em regiões arredondadas.
+- Executado bin/python.exe -B tests/extend_smoke.py em caixa inclinada. Vão 2 mm, sobra 1 mm, Cut válido com uma shell e BOPCheck aprovado. Ordem invertida e faces não paralelas rejeitadas. Conferidos sintaxe, XML, SVG e ZIP. Instalação em Mod verificada por hashes. FreeCAD gráfico com -u temporário e macro de diagnóstico em cilindros confirmou seis botões, captura independente, Apply, cortador até Z = −1 mm, Cut válido com uma shell e Undo. Pendente teste do autor no novo mouse. Nenhuma alteração na macro ou nos FCStd.
