@@ -1,6 +1,6 @@
 # Surface Offset — Project Brain
 
-> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.2.5 instalada com ajuda animada nos seis comandos, aguardando validação manual.
+> Documento vivo de contexto, arquitetura e decisões para desenvolvimento assistido pelo Codex. Projeto pessoal e independente. Nome definido: Surface Offset. Estado: V0.3.1 instalada com Surface Inspector, aguardando validação manual.
 
 ## 1. Visão
 
@@ -189,3 +189,24 @@ Estilo definitivo de ícones, versões suportadas além do ambiente de referênc
 - Piloto aprovado pelo autor. Acrescentadas demonstrações locais ao Stitch Surfaces, Make Solid, Native Offset, Offset Normals e Offset End Caps. Preservado o GIF do Extend to Open. Cada botão carrega seu próprio cartão após 800 ms e o libera ao sair.
 - Gerados com bin/python.exe -B tools/render_commands.py e conferidos os quatro passos de cada novo GIF. Todos os seis têm 360 × 230, duração de 8 s e repetição contínua. Pillow só é usado na geração. Atualizados README e ZIP.
 - Instalada em Mod. Teste no FreeCAD 26.3.0 com preferências temporárias e eventos Qt simulados confirmou seis associações, avanço dos quadros, cancelamento rápido, um cartão por vez e remoção/reativação dos seis filtros ao trocar de bancada. Zero objetos no documento de teste. Verificados compile, XML, integridade do ZIP e git diff --check. Sem alterações geométricas.
+
+### Diagnóstico AirDots — sem alteração da bancada
+
+- FreeCAD 26.3.0, OCCT 8.0.2, bin/python.exe -B -u - via PowerShell. BReps lidos do AirDots.FCStd salvo. Shell e Solid eram Compounds, 9 faces e 6 arestas livres no fundo da haste. Stitch em Shell com 1e-6 e 0,001 mm deixou a Face9 isolada.
+- Em cópia, Face9 substituída por Part.Face de um wire ordenado das Edge19, Edge21 e Edge22 da Shell. Stitch padrão e solidificar fecharam a casca. check(True) acusou InvalidCurveOnSurface na Face3. Somente na cópia de teste, a tolerância da Edge10 do sólido passou de 5,000001e-6 para 1e-5 mm com fixTolerance(1e-5, Part.Edge). Não generalizar nem automatizar o ajuste.
+- AirDots-Fechado.FCStd separado, Part::Feature estático. Após reabrir, 1 sólido, 9 faces, 0 bordas livres, volume 2343,7356 mm³ e check(True) aprovado. Sem Cut ou offset testado. Original preservado. Pendente avaliação manual.
+
+## 19. V0.3.0 — Smart Stitch
+
+- Evolução do primeiro botão, preservando SurfaceOffset_Stitch e o contrato de stitch usado pelos offsets. sew_copy permite analisar também resultados desconectados. Preview desenha linhas Coin temporárias sem seleção nem objetos no documento. Mudanças de seleção e opções invalidam a prévia.
+- Pares próximos por 17 amostras, até 64 bordas livres e desvio amostrado até 0,01 mm. Sugestão opcional de tampa para uma abertura plana simples ou substituição de uma única face plana solta com contorno compatível. Não estima tolerância a partir de comprimentos.
+- BOP obrigatório. Para InvalidCurveOnSurface, busca limitada a 64 faces, primeira face problemática com até 12 arestas. Propõe somente um ajuste em cópia, limitado a 0,0001 mm, condicionado a BOP aprovado e aceite explícito. Create solid usa solidificar. Apply revalida seleção e saída antes da transação.
+- Windows, FreeCAD 26.3.0, OCCT 8.0.2. bin/python.exe -B para assinaturas de Part e Pivy, import de StitchCommand, compile, XML e ZipFile.testzip. GIF regenerado com tools/render_commands.py stitch. SurfaceOffset-0.3.0.zip com 41 arquivos. Dez arquivos instalados em Mod conferidos por Get-FileHash. Macro e legacy com hashes iguais. Sete ícones opcionais no projeto Aurora Pixel Dark.
+- O autor fará os testes. Não houve execução do novo fluxo geométrico nem da interface no AirDots. A correção isolada anterior não comprova a nova detecção. Conferir a prévia, a tampa sugerida, o ajuste local, Cancel e Undo antes de avançar.
+
+## 20. V0.3.1 — Surface Inspector
+
+- Capturas do autor na V0.3 mostram tampa proposta e prévia fechada com ajuste da Edge10. Em nova seleção com 11 faces, a tampa voltou a aparecer desconectada. Apply final sem confirmação. A troca de seleção invalida a prévia e as aprovações. Não confundir a validade das faces individuais com fechamento.
+- SurfaceOffset_Inspector é o sétimo comando. Inspeção de incidência por hashCode e isSame na seleção, grupos conectados, emendas e arestas degeneradas excluídas. Simulação opcional com sew_copy. Destaque Coin compartilhado com Smart Stitch e lista para isolar itens. Sem gravação no documento.
+- Busca entre bordas livres de faces diferentes, até 128 bordas e 256 comparações, 17 pontos por sentido via distToShape. Limite inicial de busca 0,01 mm independente de Sewing. Não garante distância máxima global nem detecta toda subdivisão ou sobreposição parcial.
+- Windows FreeCAD 26.3.0 / OCCT 8.0.2. bin/python.exe -B para APIs e import, compile, XML, ZipFile.testzip e tools/render_commands.py inspector. Antes da instalação o import padrão encontrou a cópia antiga em Mod. Confirmados depois import da cópia instalada, sete entradas de ajuda e hashes dos dez arquivos instalados. ZIP SurfaceOffset-0.3.1.zip com 46 arquivos. Ícone adicional e acesso via paleta e Smart Pie no Aurora Pixel. Testes funcionais e visuais a cargo do autor.

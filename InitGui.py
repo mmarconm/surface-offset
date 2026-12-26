@@ -11,6 +11,7 @@ class SurfaceOffsetWorkbench(Workbench):
         from surface_offset.commands.stitch import COMMAND, StitchCommand
         from surface_offset.commands.modeling import ModelingCommand
         from surface_offset.commands.extend import ExtendCommand
+        from surface_offset.commands.inspector import InspectorCommand
 
         commands = {
             COMMAND: StitchCommand(),
@@ -19,6 +20,7 @@ class SurfaceOffsetWorkbench(Workbench):
             "SurfaceOffset_Normals": ModelingCommand("normals"),
             "SurfaceOffset_EndCaps": ModelingCommand("caps"),
             "SurfaceOffset_ExtendToOpen": ExtendCommand(),
+            "SurfaceOffset_Inspector": InspectorCommand(),
         }
         for name, command in commands.items():
             Gui.addCommand(name, command)

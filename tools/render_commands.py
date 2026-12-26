@@ -74,6 +74,11 @@ def stitch(t):
         cursor(d, 128+104*smooth((t-2)/.7)+46*(1-smooth(t/.7)),
                68+48*smooth((t-2)/.7)+36*(1-smooth(t/.7)), (t%2-.7)/.44)
     else:
+        if step == 2:
+            for v in (0, 1):
+                line(d, [project(i/64, v) for i in range(-64, 65)], "#ff5248", 2)
+            for x in (-1, 1):
+                line(d, [project(x, 0), project(x, 1)], "#ff5248", 2)
         progress = smooth((t-4)/1.65)
         line(d, [project(0, 0), project(0, progress)], "#082d40", 4)
         line(d, [project(0, 0), project(0, progress)], TEAL, 1.6)
@@ -82,7 +87,31 @@ def stitch(t):
             if v < progress and t < 6.2:
                 line(d, [project(-.045, v), project(.045, v)], "white", 1.6)
     return caption(im, t, ["Pick the first face", "Ctrl-select its neighbor",
-                           "Apply to stitch matching edges", "One connected shell"])
+                           "Preview · red edges are open", "Apply for an open shell"])
+
+
+def inspector(t):
+    im = BG.copy()
+    d = ImageDraw.Draw(im)
+    step = int(t//2)
+    gap = 4 + 10 * smooth((t-4)/1.5)
+
+    def project(x, v):
+        return xy(180+106*x-42*(v-.5), 91+82*(v-.5)+23*sin(3*x))
+
+    for side in (-1, 1):
+        def position(u, v):
+            return project(side*(gap/212+u), v)
+        sheet(d, position, PICK if step == 0 else STEEL, SILVER, False)
+        if step >= 1:
+            line(d, [position(0, 0), position(0, 1)], "#ffb630", 2.2)
+        if step in (1, 3):
+            for v in (0, 1):
+                line(d, [position(i/64, v) for i in range(65)], "#ff5248", 1.7)
+            line(d, [position(1, 0), position(1, 1)], "#ff5248", 1.7)
+    pick(d, t, 127, 74)
+    return caption(im, t, ["Select neighboring surfaces", "Inspect · see free edges",
+                           "Pick a near pair to isolate it", "Show all edges · close to exit"])
 
 
 def solid(t):
@@ -222,7 +251,8 @@ def caps(t):
 
 
 if __name__ == "__main__":
-    demos = {"stitch": stitch, "solid": solid, "offset": native, "normals": normals, "caps": caps}
+    demos = {"stitch": stitch, "solid": solid, "offset": native, "normals": normals,
+             "caps": caps, "inspector": inspector}
     for name in sys.argv[1:] or demos:
         render(GIF.with_name(name+".gif"), demos[name])
         print(name, flush=True)

@@ -9,6 +9,12 @@ DEFAULT_TOLERANCE = 1e-6  # mm, FreeCAD 26.3
 
 def stitch(faces, tolerance=DEFAULT_TOLERANCE):
     """Return a publishable shell or None, and the sewing diagnostics."""
+    result, report = sew_copy(faces, tolerance)
+    return (result.Shells[0] if report.usable else None), report
+
+
+def sew_copy(faces, tolerance):
+    """Keep partial geometry available for inspection only."""
     if len(faces) < 2:
         raise ValueError("Select at least two different faces.")
     if not math.isfinite(tolerance) or tolerance <= 0:
@@ -22,4 +28,4 @@ def stitch(faces, tolerance=DEFAULT_TOLERANCE):
     if result.isNull():
         raise ValueError("Sewing returned an empty shape.")
     report = inspect_result(result, len(faces))
-    return (result.Shells[0] if report.usable else None), report
+    return result, report

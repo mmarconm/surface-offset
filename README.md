@@ -1,28 +1,39 @@
-# Surface Offset · V0.2.5
+# Surface Offset · V0.3.1
 
 Workbench independente para FreeCAD 26.3.0 no Windows. Os comandos criam cópias estáticas em transações e deixam os originais visíveis. Oculte o exterior com Espaço para ver o interior.
 
 ## Instalação local
 
 1. No console Python do FreeCAD, execute `print(App.getUserAppDataDir())` para localizar a pasta de dados da versão em uso. Feche o FreeCAD.
-2. Extraia `SurfaceOffset-0.2.5.zip` dentro de `Mod` nessa pasta. Alternativamente, crie `Mod/SurfaceOffset` e copie para lá `Init.py`, `InitGui.py`, `package.xml` e a pasta `surface_offset` completa.
+2. Extraia `SurfaceOffset-0.3.1.zip` dentro de `Mod` nessa pasta. Alternativamente, crie `Mod/SurfaceOffset` e copie para lá `Init.py`, `InitGui.py`, `package.xml` e a pasta `surface_offset` completa.
 3. Confira se existe `Mod/SurfaceOffset/InitGui.py` sem uma pasta intermediária extra. Reinicie o FreeCAD, escolha **Surface Offset** e abra um documento. Não é necessário instalar pacotes Python.
 
 ## Barra de ferramentas
 
-Da esquerda para a direita, use **Stitch Surfaces**, **Make Solid**, **Native Offset**, **Offset Normals**, **Offset End Caps** e **Extend to Open**. O primeiro símbolo da prévia identifica a bancada. Passe o mouse sobre cada comando para ver o que selecionar e o que será criado.
+Da esquerda para a direita, use **Smart Stitch**, **Make Solid**, **Native Offset**, **Offset Normals**, **Offset End Caps**, **Extend to Open** e **Surface Inspector**. A prévia abaixo mostra a bancada e os primeiros seis comandos. Os ícones pixel art opcionais ficam no tema Aurora Pixel Dark.
 
 ![Ícones da bancada e dos seis comandos em temas escuro e claro](icons-preview.png)
 
-Com um documento aberto, mantenha o mouse por cerca de **0,8 s** sobre qualquer um dos seis comandos habilitados. A demonstração em quatro etapas se repete a cada 8 s. Sair ou clicar interrompe a animação. Os GIFs são locais e ilustrativos. Nenhum deles modifica o documento.
+Com um documento aberto, mantenha o mouse por cerca de **0,8 s** sobre qualquer comando habilitado. A demonstração em quatro etapas se repete a cada 8 s. Sair ou clicar interrompe a animação. Os GIFs são locais e ilustrativos. Nenhum deles modifica o documento.
 
-| Stitch Surfaces | Make Solid |
+| Smart Stitch | Make Solid |
 | --- | --- |
 | ![Costura](surface_offset/resources/help/stitch.gif) | ![Solidificação](surface_offset/resources/help/solid.gif) |
 | **Native Offset** | **Offset Normals** |
 | ![Offset nativo](surface_offset/resources/help/offset.gif) | ![Plano preservado](surface_offset/resources/help/normals.gif) |
 | **Offset End Caps** | **Extend to Open** |
 | ![Reconstrução das tampas](surface_offset/resources/help/caps.gif) | ![Prolongamento do cortador](surface_offset/resources/help/extend.gif) |
+
+## Surface Inspector · lupa
+
+![Inspeção das conexões](surface_offset/resources/help/inspector.gif)
+
+1. Selecione um objeto como **Fusion001** na árvore ou use Ctrl para selecionar faces vizinhas. Abra **Surface Inspector → Inspect**. Apenas as faces selecionadas entram na análise. Uma borda pode parecer livre se a face vizinha ficou fora da seleção.
+2. Verde indica aresta compartilhada por duas faces. Vermelho indica borda livre sem par identificado. Âmbar marca possíveis pares entre bordas livres de faces diferentes. Rosa indica mais de duas faces na mesma aresta. Os pares em âmbar entram na contagem de bordas livres.
+3. Clique numa linha para isolar seu destaque. **Show all edges** restaura os destaques. F e E são índices locais desta análise. O número de grupos conta conjuntos de faces conectadas por arestas, inclusive faces isoladas.
+4. **Pair search** limita a busca por proximidade (inicialmente 0,01 mm). Para comparar, marque **Simulate sewing**, escolha a tolerância de costura e clique em **Inspect** novamente. A simulação exige duas ou mais faces e usa uma cópia em memória. **Close** remove os destaques. Para gerar geometria use **Smart Stitch**.
+
+Uma borda livre pode ser uma abertura intencional. O desvio mostrado é a maior distância observada entre 17 pontos de cada aresta e a curva oposta. A busca considera até 128 bordas livres e 256 pares candidatos, compara arestas abertas com extremos próximos em qualquer sentido e curvas fechadas entre si. Pode omitir sobreposições parciais e bordas subdivididas. Nenhum par encontrado não garante ausência de folgas. O Inspector não mede tangência nem substitui o Check Geometry com BOP.
 
 ## Offset
 
@@ -51,14 +62,16 @@ Selecione duas faces planas paralelas de objetos diferentes. A primeira deve per
 
 Selecione uma shell fechada na árvore e use **Make Solid → Apply**. O comando inverte a orientação se o volume for negativo e rejeita saídas inválidas ou sem volume positivo. Para um teste mais rigoroso, marque Check geometry.
 
-## Stitch Surfaces · validação manual
+## Smart Stitch · primeiro botão
 
-- Selecione com Ctrl duas faces vizinhas de uma caixa na vista 3D. Abra **Stitch Surfaces** na barra **Surface Offset**. Confira a contagem e clique em **Apply**. Espere uma casca aberta com duas faces e seis bordas livres.
-- Confira o resumo na barra de status e no console. Os originais continuam visíveis e podem coincidir com o resultado. Oculte-os manualmente para inspecionar a casca. Confira desfazer e refazer.
-- Selecione a caixa inteira na árvore. Espere uma casca fechada de seis faces, sem bordas livres. O resultado não acompanha edições posteriores.
-- Selecione duas faces opostas. O painel deve informar a desconexão sem criar objeto. Confira também que **Cancel** fecha o painel sem modificar o documento.
+1. Selecione com Ctrl duas ou mais faces ou superfícies vizinhas. Também vale um objeto inteiro com várias faces, inclusive um Compound. Evite selecionar uma cópia junto com o original. No AirDots salvo, comece apenas com **Shell**.
+2. Abra **Smart Stitch**. Marque **Create solid** se quiser o sólido diretamente. **Sewing** controla a tolerância de costura, inicialmente 0,000001 mm.
+3. Clique em **Preview**. Vermelho indica bordas livres. A lista usa os índices do resultado temporário. A busca compara 17 amostras em cada uma das primeiras 64 bordas e mostra até cinco pares próximos (até 0,01 mm). O desvio é uma estimativa, não uma tolerância recomendada.
+4. Se houver uma única abertura plana simples de até 64 arestas, o painel pode oferecer **Add one planar cap**. Também pode oferecer **Replace detached Face…** para substituir uma tampa plana solta de contorno semelhante. Confira se a abertura deve ser fechada. Marque a opção e repita **Preview**. Verde indica o contorno reconstruído ou as arestas do resultado fechado.
+5. Se a verificação BOP detectar uma curva inconsistente com a superfície, a ferramenta pode sugerir um ajuste local em âmbar. Confira a aresta e os valores em mm antes de marcar. A busca considera a primeira face com esse erro, até 12 arestas e até 64 faces no modelo. Só oferece uma mudança se a cópia passar na verificação completa. O limite da nova tolerância é 0,0001 mm.
+6. **Apply** grava o resultado aprovado em uma transação. **Cancel** remove a prévia. Oculte os originais manualmente para inspecionar o resultado. Uma casca aberta válida pode ser gravada com **Create solid** desmarcado. Um sólido exige fechamento e volume positivo.
 
-A tolerância inicial é 0,000001 mm. A operação usa o valor informado uma vez. Resultados inválidos, com contagem alterada ou sem uma única casca contendo todas as faces são descartados. A validade é a reportada por `isValid()`. Não há prévia nem conversão em sólido.
+Alterar a seleção ou as opções de construção exige nova prévia. O BOP pode demorar e não garante um Cut posterior. A ferramenta não preenche aberturas curvas nem resolve automaticamente autointerseções. A validação manual da V0.3 está pendente.
 
 ## Verificação curta do núcleo
 

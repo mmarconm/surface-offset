@@ -8,7 +8,8 @@ from PySide import QtCore, QtGui, QtWidgets
 
 HELP_DIR = Path(__file__).resolve().parents[1] / "resources" / "help"
 DEMOS = {
-    "SurfaceOffset_Stitch": ("stitch", "Select adjacent faces with Ctrl. Their edges must match within tolerance."),
+    "SurfaceOffset_Inspector": ("inspector", "Inspect shared and free edges. Nearby pairs are estimates. No objects are created."),
+    "SurfaceOffset_Stitch": ("stitch", "Select two or more faces. Preview red boundaries and review repairs before Apply."),
     "SurfaceOffset_MakeSolid": ("solid", "Select one closed shell. Open shells cannot form solids."),
     "SurfaceOffset_Offset": ("offset", "Select faces, a shell or a solid. Direction follows the surface normals."),
     "SurfaceOffset_Normals": ("normals", "Choose planar faces on a solid or closed shell to preserve their planes. Select edges for curves only."),
